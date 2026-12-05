@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseMix v2 — Sosial Media Lengkap (Video Pendek, Akun, Chat & Algoritma Kendali Pengguna)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom scrollbar & vertical snap for short videos */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center selection:bg-indigo-500 selection:text-white">
+
+  <!-- AUTH SCREEN (LOGIN / REGISTER) -->
+  <div id="authScreen" class="hidden fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center font-bold text-xl text-white">P</div>
+        <div>
+          <h1 class="font-bold text-xl text-white">PulseMix</h1>
+          <p class="text-xs text-slate-400">Sosial media lengkap dengan algoritma milikmu</p>
+        </div>
+      </div>
+
+      <div class="flex bg-slate-950 p-1 rounded-xl mb-5 border border-slate-800">
+        <button onclick="switchAuthMode('login')" id="authTab-login" class="flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Masuk (Login)</button>
+        <button onclick="switchAuthMode('register')" id="authTab-register" class="flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400">Daftar Akun Baru</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Email atau Username</label>
+          <input id="loginIdentifier" type="text" required value="raka@pulsemix.id" placeholder="contoh: raka@pulsemix.id" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Kata Sandi (Password)</label>
+          <input id="loginPassword" type="password" required value="123" placeholder="••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl text-sm font-semibold transition">Masuk ke PulseMix</button>
+        <div class="pt-2 border-t border-slate-800">
+          <p class="text-[11px] text-slate-400 mb-2">Atau masuk cepat dengan akun demo:</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="quickLogin('raka@pulsemix.id')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 py-1.5 rounded-lg text-xs">Raka</button>
+            <button type="button" onclick="quickLogin('dina@pulsemix.id')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 py-1.5 rounded-lg text-xs">Dina</button>
+            <button type="button" onclick="quickLogin('budi@pulsemix.id')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 py-1.5 rounded-lg text-xs">Budi</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3">
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Nama Lengkap</label>
+          <input id="regName" type="text" required placeholder="Nama kamu..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Username</label>
+          <input id="regHandle" type="text" required placeholder="@username" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Email</label>
+          <input id="regEmail" type="email" required placeholder="email@kamu.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Password</label>
+          <input id="regPassword" type="password" required placeholder="Minimal 3 karakter" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded-xl text-sm font-semibold transition">Buat Akun & Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="w-full max-w-2xl sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white">P</div>
+        <span class="font-bold text-lg tracking-tight hidden sm:inline">PulseMix</span>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex-1 max-w-xs">
+        <input id="searchInput" oninput="renderAll()" type="text" placeholder="🔍 Cari post, video, atau @user..." class="w-full bg-slate-900 border border-slate-800 rounded-full px-3.5 py-1.5 text-xs focus:outline-none focus:border-indigo-500" />
+      </div>
+
+      <!-- Active Recipe Pill -->
+      <button onclick="toggleMixer()" class="bg-slate-900 hover:bg-slate-800 border border-indigo-500/40 px-3 py-1.5 rounded-full text-xs font-medium text-indigo-300 shrink-0">
+        🎛️ <strong id="activeRecipeLabel" class="text-white">Pagi Produktif</strong>
+      </button>
+
+      <!-- User Account Pill -->
+      <button onclick="switchTab('profile')" id="headerUserBtn" class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white shrink-0" title="Profil & Akun">
+        R
+      </button>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="grid grid-cols-6 gap-1.5 mt-3">
+      <button onclick="switchTab('feed')" id="tab-feed" class="py-2 text-[11px] font-semibold rounded-lg bg-indigo-600 text-white">🏠 Beranda</button>
+      <button onclick="switchTab('shorts')" id="tab-shorts" class="py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400">🎬 Video</button>
+      <button onclick="switchTab('create')" id="tab-create" class="py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400">➕ Buat</button>
+      <button onclick="switchTab('chat')" id="tab-chat" class="py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400">💬 Pesan</button>
+      <button onclick="switchTab('notif')" id="tab-notif" class="py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400 relative">
+        🔔 Notif <span id="notifBadge" class="ml-0.5 bg-rose-600 text-white text-[9px] px-1.5 rounded-full">2</span>
+      </button>
+      <button onclick="switchTab('profile')" id="tab-profile" class="py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400">👤 Akun</button>
+    </nav>
+  </header>
+
+  <!-- MIXER FEED PANEL (SLIDERS + RECIPES) -->
+  <section id="mixerPanel" class="hidden w-full max-w-2xl bg-slate-900 border-b border-slate-800 p-4 shadow-2xl">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-sm font-bold text-indigo-300">🎛️ Mixer Feed Real-Time (Berlaku untuk Beranda & Video)</h2>
+      <button onclick="toggleMixer()" class="text-xs text-slate-400 hover:text-white">Tutup ✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2.5 mb-3" id="slidersContainer"></div>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button onclick="toggleFlag('noDrama')" id="btn-noDrama" class="px-3 py-1 rounded-full text-xs font-medium border bg-emerald-950/60 border-emerald-500/50 text-emerald-300">🛡️ Bebas Drama: ON</button>
+      <button onclick="toggleFlag('shortOnly')" id="btn-shortOnly" class="px-3 py-1 rounded-full text-xs font-medium border bg-slate-950 border-slate-800 text-slate-400">⚡ Konten Singkat: OFF</button>
+      <button onclick="toggleFlag('smallCreatorsOnly')" id="btn-smallCreatorsOnly" class="px-3 py-1 rounded-full text-xs font-medium border bg-slate-950 border-slate-800 text-slate-400">🌱 Kreator Kecil: OFF</button>
+    </div>
+    <!-- Quick Recipe Switcher -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-3 no-scrollbar" id="quickRecipesBar"></div>
+    <div class="flex gap-2">
+      <input id="saveRecipeName" type="text" placeholder="Simpan racikan ini sebagai resep baru..." class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs" />
+      <button onclick="saveCurrentRecipe()" class="bg-indigo-600 px-3 py-1.5 rounded-lg text-xs font-semibold">Simpan</button>
+    </div>
+  </section>
+
+  <!-- MAIN CONTENT -->
+  <main class="w-full max-w-2xl p-4 flex-1">
+
+    <!-- 1. BERANDA (STORIES + POSTS) -->
+    <div id="view-feed" class="space-y-4">
+      <!-- Stories Strip -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-300">Cerita (Stories 24 Jam)</span>
+          <button onclick="openStoryCreator()" class="text-[11px] text-indigo-400 hover:underline">+ Buat Story</button>
+        </div>
+        <div id="storiesStrip" class="flex gap-3 overflow-x-auto pb-1 no-scrollbar"></div>
+      </div>
+
+      <!-- Feed Posts -->
+      <div id="feedPostsContainer" class="space-y-4"></div>
+    </div>
+
+    <!-- 2. VIDEO PENDEK (SHORTS / REELS VERTICAL FEED) -->
+    <div id="view-shorts" class="hidden space-y-4">
+      <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2.5">
+        <div>
+          <h2 class="text-sm font-bold text-white">🎬 Video Pendek (PulseShorts)</h2>
+          <p class="text-[11px] text-slate-400">Disaring otomatis mengikuti Mixer Feed & mode Bebas Drama kamu</p>
+        </div>
+        <button onclick="switchTab('create', 'short')" class="bg-rose-600 hover:bg-rose-500 px-3 py-1.5 rounded-xl text-xs font-semibold">+ Upload Video</button>
+      </div>
+      <div id="shortsContainer" class="space-y-6"></div>
+    </div>
+
+    <!-- 3. BUAT POSTINGAN / VIDEO PENDEK -->
+    <div id="view-create" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base">Buat Konten Baru</h2>
+        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button type="button" onclick="setCreateType('post')" id="ctype-post" class="px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white">📝 Postingan / Foto</button>
+          <button type="button" onclick="setCreateType('short')" id="ctype-short" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-400">🎬 Video Pendek</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Kategori Topik (untuk Mixer Algoritma)</label>
+        <select id="postCategory" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm">
+          <option value="edukasi">Edukasi</option>
+          <option value="tech">Tech & AI</option>
+          <option value="komunitas">Komunitas & Lokal</option>
+          <option value="hiburan">Hiburan & Cerita</option>
+        </select>
+      </div>
+
+      <div id="imageInputGroup">
+        <label class="block text-xs text-slate-400 mb-1">URL Gambar atau Pilih File Gambar (Opsional)</label>
+        <input id="postImageUrl" type="text" placeholder="https://images.unsplash.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs mb-2" />
+        <input type="file" accept="image/*" onchange="handleLocalMedia(event, 'image')" class="text-xs text-slate-400" />
+      </div>
+
+      <div id="videoInputGroup" class="hidden space-y-2">
+        <label class="block text-xs text-slate-400">Pilih Video Pendek (File MP4/WebM atau URL Video)</label>
+        <input type="file" accept="video/*" onchange="handleLocalMedia(event, 'video')" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-2" />
+        <input id="postVideoUrl" type="text" placeholder="Atau tempel URL video .mp4 (kosongkan untuk video sample otomatis)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs" />
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Caption / Isi Tulisan</label>
+        <textarea id="postContent" rows="4" placeholder="Apa yang sedang kamu pikirkan atau bagikan hari ini?" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm"></textarea>
+      </div>
+
+      <button onclick="publishContent()" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl text-sm font-semibold">Publikasikan Sekarang</button>
+    </div>
+
+    <!-- 4. PESAN / MESSENGER -->
+    <div id="view-chat" class="hidden bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-sm">💬 PulseChat (Pesan Langsung)</h2>
+          <p class="text-[11px] text-slate-400">Ngobrol langsung dengan kreator & teman</p>
+        </div>
+        <select id="chatTargetSelect" onchange="renderChat()" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs"></select>
+      </div>
+      <div id="chatMessagesBox" class="p-4 h-80 overflow-y-auto space-y-3 bg-slate-950/50"></div>
+      <form onsubmit="sendMessage(event)" class="p-3 border-t border-slate-800 flex gap-2">
+        <input id="chatInput" type="text" required placeholder="Tulis pesan..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-indigo-500" />
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-xs font-semibold">Kirim</button>
+      </form>
+    </div>
+
+    <!-- 5. NOTIFIKASI -->
+    <div id="view-notif" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base">🔔 Notifikasi Aktivitas</h2>
+        <button onclick="clearNotifs()" class="text-xs text-indigo-400 hover:underline">Tandai sudah dibaca</button>
+      </div>
+      <div id="notifList" class="space-y-2"></div>
+    </div>
+
+    <!-- 6. PROFIL & PENGATURAN AKUN -->
+    <div id="view-profile" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex items-start justify-between">
+          <div class="flex items-center gap-3.5">
+            <div id="profileAvatar" class="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center text-xl font-bold text-white">R</div>
+            <div>
+              <h2 id="profileName" class="font-bold text-lg text-white">Raka Pratama</h2>
+              <p id="profileHandle" class="text-xs text-slate-400">@rakapratama</p>
+              <p id="profileBio" class="text-xs text-slate-300 mt-1">Product Designer & Indie Maker</p>
+            </div>
+          </div>
+          <button onclick="logoutUser()" class="bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 px-3 py-1.5 rounded-xl text-xs font-semibold">
+            Keluar (Logout)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-800 text-center">
+          <div class="bg-slate-950 rounded-xl p-2.5">
+            <div id="statPosts" class="font-bold text-base text-white">0</div>
+            <div class="text-[11px] text-slate-400">Postingan</div>
+          </div>
+          <div class="bg-slate-950 rounded-xl p-2.5">
+            <div id="statFollowers" class="font-bold text-base text-white">1.200</div>
+            <div class="text-[11px] text-slate-400">Pengikut</div>
+          </div>
+          <div class="bg-slate-950 rounded-xl p-2.5">
+            <div id="statFollowing" class="font-bold text-base text-white">2</div>
+            <div class="text-[11px] text-slate-400">Mengikuti</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daftar Pengguna Lain (Follow / Unfollow) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <h3 class="font-bold text-sm mb-3">👥 Temukan & Ikuti Kreator</h3>
+        <div id="usersDirectory" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- STORY VIEWER MODAL -->
+  <div id="storyModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onclick="closeStoryModal()">
+    <div id="storyModalCard" class="w-full max-w-sm h-96 rounded-3xl bg-gradient-to-br from-indigo-600 to-purple-700 p-6 flex flex-col justify-between shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <div id="storyModalAuthor" class="font-bold text-sm text-white"></div>
+          <div id="storyModalTime" class="text-[11px] text-white/80"></div>
+        </div>
+        <button onclick="closeStoryModal()" class="text-white/80 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <p id="storyModalText" class="text-lg font-semibold text-white text-center leading-relaxed"></p>
+      <div class="text-center text-[11px] text-white/70">PulseMix Stories • Hilang dalam 24 jam</div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_STATE = {
+      currentUser: { id: 1, name: "Raka Pratama", handle: "@rakapratama", email: "raka@pulsemix.id", password: "123", bio: "Product Designer & Indie Maker", followers: 1200, following: ["@dinawijaya", "@buditech"], color: "bg-indigo-600" },
+      users: [
+        { id: 1, name: "Raka Pratama", handle: "@rakapratama", email: "raka@pulsemix.id", password: "123", bio: "Product Designer & Indie Maker", followers: 1200, following: ["@dinawijaya", "@buditech"], color: "bg-indigo-600" },
+        { id: 2, name: "Dina Wijaya", handle: "@dinawijaya", email: "dina@pulsemix.id", password: "123", bio: "Kreator video pendek & pecinta kucing", followers: 45000, following: ["@rakapratama"], color: "bg-rose-600" },
+        { id: 3, name: "Budi Santoso", handle: "@buditech", email: "budi@pulsemix.id", password: "123", bio: "Fullstack Engineer • AI & Database", followers: 3400, following: ["@rakapratama"], color: "bg-emerald-600" },
+        { id: 4, name: "Sari Kusuma", handle: "@sarikopi", email: "sari@pulsemix.id", password: "123", bio: "Komunitas Lari & Kopi Jakarta", followers: 850, following: [], color: "bg-amber-600" }
+      ],
+      activeRecipe: 'Pagi Produktif',
+      weights: { edukasi: 45, tech: 35, komunitas: 10, hiburan: 10 },
+      noDrama: true,
+      shortOnly: false,
+      smallCreatorsOnly: false,
+      createType: 'post',
+      tempMediaUrl: '',
+      stories: [
+        { id: 1, author: "Raka Pratama", handle: "@rakapratama", text: "Lagi ngetes fitur Video Pendek & Login di PulseMix v2! 🚀", bg: "from-indigo-600 to-purple-700", time: "2 jam lalu" },
+        { id: 2, author: "Dina Wijaya", handle: "@dinawijaya", text: "Baru upload video pendek baru di tab Video, tonton ya! 🎬", bg: "from-rose-600 to-orange-500", time: "3 jam lalu" },
+        { id: 3, author: "Budi Santoso", handle: "@buditech", text: "Algoritma transparan bikin timeline jauh lebih sehat ☕", bg: "from-emerald-600 to-teal-700", time: "5 jam lalu" }
+      ],
+      posts: [
+        {
+          id: 101,
+          type: "short",
+          author: "Dina Wijaya",
+          handle: "@dinawijaya",
+          followers: 45000,
+          category: "hiburan",
+          content: "Setup meja kerja minimalis 15 detik biar makin semangat bikin konten! ✨ #desksetup #video",
+          videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-man-working-on-a-computer-43527-large.mp4",
+          dramaScore: 0,
+          isShort: true,
+          likes: 840,
+          likedBy: [],
+          comments: [{ author: "Raka Pratama", text: "Lighting-nya cakep banget Din!" }],
+          createdAt: "1 jam lalu"
+        },
+        {
+          id: 102,
+          type: "short",
+          author: "Budi Santoso",
+          handle: "@buditech",
+          followers: 3400,
+          category: "tech",
+          content: "Coding session malam ini: membangun feed video pendek yang bisa diatur langsung oleh pengguna! 💻 #coding #tech",
+          videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-software-developer-working-on-code-screen-close-up-1728-large.mp4",
+          dramaScore: 0,
+          isShort: true,
+          likes: 520,
+          likedBy: [],
+          comments: [{ author: "Dina Wijaya", text: "Keren banget fiturnya!" }],
+          createdAt: "2 jam lalu"
+        },
+        {
+          id: 103,
+          type: "post",
+          author: "Raka Pratama",
+          handle: "@rakapratama",
+          followers: 1200,
+          category: "edukasi",
+          content: "3 prinsip desain UI agar pengguna tidak lelah membaca: 1) Gunakan kontras lembut, 2) Batasi lebar paragraf maksimal 65 karakter, 3) Berikan ruang kosong (whitespace) yang cukup di sekitar tombol aksi.",
+          imageUrl: "",
+          dramaScore: 0,
+          isShort: true,
+          likes: 142,
+          likedBy: [],
+          comments: [{ author: "Budi Santoso", text: "Setuju banget, whitespace bikin mata adem." }],
+          createdAt: "3 jam lalu"
+        },
+        {
+          id: 104,
+          type: "post",
+          author: "Sari Kusuma",
+          handle: "@sarikopi",
+          followers: 850,
+          category: "komunitas",
+          content: "Komunitas lari pagi Minggu ini di GBK Pintu 5 jam 06.00 WIB. Pace santai 6:30, cocok buat pemula!",
+          imageUrl: "",
+          dramaScore: 0,
+          isShort: true,
+          likes: 76,
+          likedBy: [],
+          comments: [],
+          createdAt: "4 jam lalu"
+        },
+        {
+          id: 105,
+          type: "post",
+          author: "Debat Panas ID",
+          handle: "@debatpanas",
+          followers: 120000,
+          category: "komunitas",
+          content: "VIRAL! Kenapa orang-orang sekarang makin malas kerja keras dan cuma mau hasil instan?! Siapa yang salah?!",
+          imageUrl: "",
+          dramaScore: 95,
+          isShort: true,
+          likes: 1240,
+          likedBy: [],
+          comments: [],
+          createdAt: "5 jam lalu"
+        }
+      ],
+      recipes: [
+        { name: "Pagi Produktif", weights: { edukasi: 45, tech: 35, komunitas: 10, hiburan: 10 }, noDrama: true, shortOnly: false, smallCreatorsOnly: false },
+        { name: "Santai Malam", weights: { edukasi: 10, tech: 10, komunitas: 20, hiburan: 60 }, noDrama: true, shortOnly: true, smallCreatorsOnly: false },
+        { name: "Indie Builder", weights: { edukasi: 30, tech: 55, komunitas: 15, hiburan: 0 }, noDrama: true, shortOnly: false, smallCreatorsOnly: true }
+      ],
+      messages: [
+        { from: "@dinawijaya", to: "@rakapratama", text: "Halo Raka! Video pendekku sudah muncul di tab Video ya?", time: "10:15" },
+        { from: "@rakapratama", to: "@dinawijaya", text: "Sudah Din! Keren banget hasilnya.", time: "10:17" }
+      ],
+      notifications: [
+        { id: 1, text: "Dina Wijaya menyukai postingan desain UI kamu.", time: "15 menit lalu", unread: true },
+        { id: 2, text: "Budi Santoso mulai mengikuti akun kamu.", time: "1 jam lalu", unread: true }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem('pulsemix_v2_state')) || DEFAULT_STATE;
+    function saveState() {
+      localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
+    }
+
+    // AUTH FUNCTIONS
+    function switchAuthMode(mode) {
+      document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
+      document.getElementById('authTab-login').className = mode === 'login' ? 'flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
+      document.getElementById('authTab-register').className = mode === 'register' ? 'flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+      const pwVal = document.getElementById('loginPassword').value;
+      const found = state.users.find(u => (u.email.toLowerCase() === idVal || u.handle.toLowerCase() === idVal) && u.password === pwVal);
+      if (!found) {
+        alert('Email/username atau password tidak cocok!');
+        return;
+      }
+      state.currentUser = found;
+      saveState();
+      document.getElementById('authScreen').classList.add('hidden');
+      renderAll();
+    }
+
+    function quickLogin(email) {
+      const found = state.users.find(u => u.email === email);
+      if (found) {
+        state.currentUser = found;
+        saveState();
+        document.getElementById('authScreen').classList.add('hidden');
+        renderAll();
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      let handle = document.getElementById('regHandle').value.trim();
+      if (!handle.startsWith('@')) handle = '@' + handle;
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (state.users.some(u => u.email === email || u.handle === handle)) {
+        alert('Email atau username sudah dipakai!');
+        return;
+      }
+      const newUser = {
+        id: Date.now(),
+        name,
+        handle,
+        email,
+        password,
+        bio: "Anggota baru PulseMix ✨",
+        followers: 1,
+        following: ["@rakapratama"],
+        color: "bg-indigo-600"
+      };
+      state.users.push(newUser);
+      state.currentUser = newUser;
+      saveState();
+      document.getElementById('authScreen').classList.add('hidden');
+      renderAll();
+    }
+
+    function logoutUser() {
+      state.currentUser = null;
+      saveState();
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    // NAVIGATION & MIXER
+    function switchTab(tab, subType) {
+      ['feed', 'shorts', 'create', 'chat', 'notif', 'profile'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = t === tab
+          ? 'py-2 text-[11px] font-semibold rounded-lg bg-indigo-600 text-white'
+          : 'py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400 hover:text-white';
+      });
+      if (tab === 'create' && subType) setCreateType(subType);
+      if (tab === 'chat') renderChat();
+      if (tab === 'profile') renderProfile();
+    }
+
+    function toggleMixer() {
+      document.getElementById('mixerPanel').classList.toggle('hidden');
+    }
+
+    function renderSliders() {
+      document.getElementById('slidersContainer').innerHTML = Object.entries(state.weights).map(([cat, val]) => `
+        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <div class="flex justify-between text-xs mb-1">
+            <span class="capitalize font-medium">${cat}</span>
+            <span class="font-bold text-indigo-400">${val}%</span>
+          </div>
+          <input type="range" min="0" max="100" value="${val}" oninput="updateWeight('${cat}', this.value)" class="w-full accent-indigo-500" />
+        </div>
+      `).join('');
+
+      document.getElementById('quickRecipesBar').innerHTML = state.recipes.map((r, idx) => `
+        <button onclick="applyRecipe(${idx})" class="shrink-0 px-3 py-1 rounded-full text-[11px] border ${state.activeRecipe === r.name ? 'bg-indigo-600 border-indigo-500 text-white font-semibold' : 'bg-slate-950 border-slate-800 text-slate-300'}">
+          🎛️ ${r.name}
+        </button>
+      `).join('');
+    }
+
+    function updateWeight(cat, val) {
+      state.weights[cat] = Number(val);
+      state.activeRecipe = 'Racikan Kustom';
+      document.getElementById('activeRecipeLabel').innerText = state.activeRecipe;
+      saveState();
+      renderSliders();
+      renderFeedAndShorts();
+    }
+
+    function toggleFlag(flag) {
+      state[flag] = !state[flag];
+      const map = {
+        noDrama: ['🛡️ Bebas Drama', 'emerald'],
+        shortOnly: ['⚡ Konten Singkat', 'amber'],
+        smallCreatorsOnly: ['🌱 Kreator Kecil', 'sky']
+      };
+      const [label, color] = map[flag];
+      const btn = document.getElementById('btn-' + flag);
+      btn.innerText = `${label}: ${state[flag] ? 'ON' : 'OFF'}`;
+      btn.className = state[flag]
+        ? `px-3 py-1 rounded-full text-xs font-medium border bg-${color}-950/60 border-${color}-500/50 text-${color}-300`
+        : 'px-3 py-1 rounded-full text-xs font-medium border bg-slate-950 border-slate-800 text-slate-400';
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    function applyRecipe(idx) {
+      const r = state.recipes[idx];
+      state.weights = { ...r.weights };
+      state.noDrama = r.noDrama;
+      state.shortOnly = r.shortOnly;
+      state.smallCreatorsOnly = r.smallCreatorsOnly;
+      state.activeRecipe = r.name;
+      document.getElementById('activeRecipeLabel').innerText = r.name;
+      saveState();
+      renderSliders();
+      renderFeedAndShorts();
+    }
+
+    function saveCurrentRecipe() {
+      const name = document.getElementById('saveRecipeName').value.trim();
+      if (!name) return;
+      state.recipes.unshift({
+        name,
+        weights: { ...state.weights },
+        noDrama: state.noDrama,
+        shortOnly: state.shortOnly,
+        smallCreatorsOnly: state.smallCreatorsOnly
+      });
+      state.activeRecipe = name;
+      document.getElementById('activeRecipeLabel').innerText = name;
+      document.getElementById('saveRecipeName').value = '';
+      saveState();
+      renderSliders();
+    }
+
+    // STORIES
+    function renderStories() {
+      document.getElementById('storiesStrip').innerHTML = state.stories.map((s, idx) => `
+        <button onclick="openStoryModal(${idx})" class="shrink-0 w-24 h-32 rounded-2xl bg-gradient-to-br ${s.bg} p-2.5 flex flex-col justify-between text-left shadow hover:scale-[1.02] transition">
+          <span class="text-[10px] font-bold bg-black/30 px-2 py-0.5 rounded-full text-white truncate">${s.author.split(' ')[0]}</span>
+          <span class="text-[11px] font-medium text-white line-clamp-3 leading-tight">${s.text}</span>
+        </button>
+      `).join('');
+    }
+
+    function openStoryModal(idx) {
+      const s = state.stories[idx];
+      document.getElementById('storyModalAuthor').innerText = `${s.author} (${s.handle})`;
+      document.getElementById('storyModalTime').innerText = s.time;
+      document.getElementById('storyModalText').innerText = s.text;
+      document.getElementById('storyModalCard').className = `w-full max-w-sm h-96 rounded-3xl bg-gradient-to-br ${s.bg} p-6 flex flex-col justify-between shadow-2xl`;
+      document.getElementById('storyModal').classList.remove('hidden');
+    }
+
+    function closeStoryModal() {
+      document.getElementById('storyModal').classList.add('hidden');
+    }
+
+    function openStoryCreator() {
+      const text = prompt('Tulis teks singkat untuk Story 24 jam kamu:');
+      if (!text || !text.trim()) return;
+      state.stories.unshift({
+        id: Date.now(),
+        author: state.currentUser.name,
+        handle: state.currentUser.handle,
+        text: text.trim(),
+        bg: "from-indigo-600 to-cyan-600",
+        time: "Baru saja"
+      });
+      saveState();
+      renderStories();
+    }
+
+    // FEED & SHORTS RENDERING
+    function getFilteredItems(typeFilter) {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      return state.posts.filter(p => {
+        if (typeFilter && p.type !== typeFilter) return false;
+        if (state.noDrama && p.dramaScore > 40) return false;
+        if (state.shortOnly && !p.isShort) return false;
+        if (state.smallCreatorsOnly && p.followers > 5000) return false;
+        if (q && !(p.content.toLowerCase().includes(q) || p.author.toLowerCase().includes(q) || p.handle.toLowerCase().includes(q))) return false;
+        return (state.weights[p.category] || 0) > 0;
+      }).sort((a, b) => (state.weights[b.category] || 0) - (state.weights[a.category] || 0));
+    }
+
+    function renderFeedAndShorts() {
+      // Render Beranda (all types)
+      const feedItems = getFilteredItems(null);
+      const feedBox = document.getElementById('feedPostsContainer');
+      if (!feedItems.length) {
+        feedBox.innerHTML = `<div class="text-center py-10 bg-slate-900 rounded-2xl border border-slate-800 text-xs text-slate-400">Tidak ada postingan cocok dengan filter Mixer Feed saat ini.</div>`;
+      } else {
+        feedBox.innerHTML = feedItems.map(p => renderPostCard(p)).join('');
+      }
+
+      // Render Shorts Tab (only short videos)
+      const shortItems = getFilteredItems('short');
+      const shortsBox = document.getElementById('shortsContainer');
+      if (!shortItems.length) {
+        shortsBox.innerHTML = `<div class="text-center py-10 bg-slate-900 rounded-2xl border border-slate-800 text-xs text-slate-400">Tidak ada video pendek cocok dengan filter Mixer Feed saat ini.</div>`;
+      } else {
+        shortsBox.innerHTML = shortItems.map(p => renderShortCard(p)).join('');
+      }
+    }
+
+    function renderPostCard(p) {
+      const isLiked = (p.likedBy || []).includes(state.currentUser?.handle);
+      return `
+        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-[11px] text-indigo-300 bg-indigo-950/40 border border-indigo-500/20 px-3 py-1 rounded-lg">
+            <span>ℹ️ Muncul karena porsi <strong>${p.category.toUpperCase()}</strong> kamu ${state.weights[p.category]}%</span>
+            <span class="uppercase text-[10px] text-slate-400">${p.type === 'short' ? '🎬 Video Pendek' : '📝 Post'}</span>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center font-bold text-xs text-indigo-300">${p.author[0]}</div>
+              <div>
+                <div class="font-bold text-sm text-white">${p.author}</div>
+                <div class="text-[11px] text-slate-400">${p.handle} • ${p.createdAt}</div>
+              </div>
+            </div>
+            <span class="text-[11px] uppercase px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">${p.category}</span>
+          </div>
+
+          <p class="text-sm text-slate-200 leading-relaxed">${p.content}</p>
+
+          ${p.imageUrl ? `<img src="${p.imageUrl}" class="w-full max-h-80 object-cover rounded-xl border border-slate-800" />` : ''}
+          ${p.videoUrl ? `<video src="${p.videoUrl}" controls loop muted playsinline class="w-full max-h-96 rounded-xl bg-black border border-slate-800"></video>` : ''}
+
+          <!-- Reactions & Actions -->
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs text-slate-400">
+            <div class="flex gap-2">
+              <button onclick="toggleLike(${p.id})" class="px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition ${isLiked ? 'bg-rose-950/50 text-rose-400 font-semibold' : 'hover:bg-slate-800'}">
+                ❤️ ${p.likes}
+              </button>
+              <button onclick="focusComment(${p.id})" class="px-3 py-1.5 rounded-xl hover:bg-slate-800 flex items-center gap-1.5">
+                💬 ${(p.comments || []).length} Komentar
+              </button>
+            </div>
+            <button onclick="repostItem(${p.id})" class="px-3 py-1.5 rounded-xl hover:bg-slate-800">🔁 Bagikan</button>
+          </div>
+
+          <!-- Comments Section -->
+          <div class="bg-slate-950/70 rounded-xl p-3 space-y-2">
+            ${(p.comments || []).map(c => `
+              <div class="text-xs"><strong class="text-slate-200">${c.author}:</strong> <span class="text-slate-300">${c.text}</span></div>
+            `).join('')}
+            <form onsubmit="addComment(event, ${p.id})" class="flex gap-2 pt-1">
+              <input id="commentInput-${p.id}" type="text" placeholder="Tulis komentar..." class="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-indigo-500" />
+              <button type="submit" class="bg-indigo-600 px-3 py-1.5 rounded-lg text-xs font-semibold text-white">Kirim</button>
+            </form>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderShortCard(p) {
+      const isLiked = (p.likedBy || []).includes(state.currentUser?.handle);
+      return `
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+          <div class="relative bg-black flex items-center justify-center">
+            <video src="${p.videoUrl}" controls autoplay loop muted playsinline class="w-full h-[520px] object-cover"></video>
+            <div class="absolute top-3 left-3 bg-black/60 backdrop-blur px-3 py-1 rounded-full text-[11px] text-indigo-300 border border-white/10">
+              🎛️ ${p.category.toUpperCase()} (${state.weights[p.category]}%)
+            </div>
+          </div>
+          <div class="p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-white">${p.author} <span class="text-xs font-normal text-slate-400">${p.handle}</span></h3>
+                <p class="text-xs text-slate-200 mt-1">${p.content}</p>
+              </div>
+              <button onclick="toggleLike(${p.id})" class="shrink-0 px-3.5 py-2 rounded-2xl text-xs font-bold ${isLiked ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200'}">
+                ❤️ ${p.likes}
+              </button>
+            </div>
+            <form onsubmit="addComment(event, ${p.id})" class="flex gap-2">
+              <input id="commentInput-${p.id}" type="text" placeholder="Komentari video pendek ini (${(p.comments || []).length})..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs" />
+              <button type="submit" class="bg-indigo-600 px-3 py-1.5 rounded-xl text-xs font-semibold">Kirim</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleLike(postId) {
+      const p = state.posts.find(x => x.id === postId);
+      if (!p || !state.currentUser) return;
+      p.likedBy = p.likedBy || [];
+      const h = state.currentUser.handle;
+      if (p.likedBy.includes(h)) {
+        p.likedBy = p.likedBy.filter(x => x !== h);
+        p.likes--;
+      } else {
+        p.likedBy.push(h);
+        p.likes++;
+      }
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    function addComment(e, postId) {
+      e.preventDefault();
+      const input = document.getElementById('commentInput-' + postId);
+      const text = input.value.trim();
+      if (!text) return;
+      const p = state.posts.find(x => x.id === postId);
+      p.comments = p.comments || [];
+      p.comments.push({ author: state.currentUser.name, text });
+      input.value = '';
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    function focusComment(postId) {
+      const el = document.getElementById('commentInput-' + postId);
+      if (el) el.focus();
+    }
+
+    function repostItem(postId) {
+      const orig = state.posts.find(x => x.id === postId);
+      if (!orig) return;
+      state.posts.unshift({
+        ...orig,
+        id: Date.now(),
+        author: `${state.currentUser.name} (Membagikan ${orig.author})`,
+        handle: state.currentUser.handle,
+        likes: 1,
+        likedBy: [],
+        comments: [],
+        createdAt: "Baru saja"
+      });
+      saveState();
+      renderFeedAndShorts();
+      alert('Berhasil dibagikan ke Beranda kamu!');
+    }
+
+    // CREATE POST / SHORT VIDEO
+    function setCreateType(t) {
+      state.createType = t;
+      document.getElementById('ctype-post').className = t === 'post' ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white' : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400';
+      document.getElementById('ctype-short').className = t === 'short' ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white' : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400';
+      document.getElementById('imageInputGroup').classList.toggle('hidden', t !== 'post');
+      document.getElementById('videoInputGroup').classList.toggle('hidden', t !== 'short');
+    }
+
+    function handleLocalMedia(e, kind) {
+      const file = e.target.files[0];
+      if (!file) return;
+      state.tempMediaUrl = URL.createObjectURL(file);
+    }
+
+    function publishContent() {
+      const content = document.getElementById('postContent').value.trim();
+      const category = document.getElementById('postCategory').value;
+      if (!content) {
+        alert('Tulis caption atau isi postingan dulu!');
+        return;
+      }
+      const isDrama = /viral|debat|politik|hujat/i.test(content);
+      const isShort = state.createType === 'short';
+      const defaultSampleVideo = "https://assets.mixkit.co/videos/preview/mixkit-tree-with-yellow-flowers-1173-large.mp4";
+      const videoUrl = isShort ? (state.tempMediaUrl || document.getElementById('postVideoUrl').value.trim() || defaultSampleVideo) : "";
+      const imageUrl = !isShort ? (state.tempMediaUrl || document.getElementById('postImageUrl').value.trim()) : "";
+
+      state.posts.unshift({
+        id: Date.now(),
+        type: state.createType,
+        author: state.currentUser.name,
+        handle: state.currentUser.handle,
+        followers: state.currentUser.followers,
+        category,
+        content,
+        videoUrl,
+        imageUrl,
+        dramaScore: isDrama ? 85 : 0,
+        isShort: true,
+        likes: 1,
+        likedBy: [state.currentUser.handle],
+        comments: [],
+        createdAt: "Baru saja"
+      });
+
+      state.tempMediaUrl = '';
+      document.getElementById('postContent').value = '';
+      document.getElementById('postImageUrl').value = '';
+      document.getElementById('postVideoUrl').value = '';
+      saveState();
+      renderFeedAndShorts();
+      switchTab(isShort ? 'shorts' : 'feed');
+    }
+
+    // CHAT / MESSENGER
+    function renderChat() {
+      const select = document.getElementById('chatTargetSelect');
+      const others = state.users.filter(u => u.handle !== state.currentUser.handle);
+      if (!select.innerHTML) {
+        select.innerHTML = others.map(u => `<option value="${u.handle}">${u.name} (${u.handle})</option>`).join('');
+      }
+      const target = select.value || (others[0] && others[0].handle);
+      const msgs = state.messages.filter(m =>
+        (m.from === state.currentUser.handle && m.to === target) ||
+        (m.from === target && m.to === state.currentUser.handle)
+      );
+      document.getElementById('chatMessagesBox').innerHTML = msgs.length
+        ? msgs.map(m => {
+            const mine = m.from === state.currentUser.handle;
+            return `
+              <div class="flex flex-col ${mine ? 'items-end' : 'items-start'}">
+                <div class="max-w-[75%] px-3.5 py-2 rounded-2xl text-xs ${mine ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-200'}">
+                  ${m.text}
+                </div>
+                <span class="text-[10px] text-slate-500 mt-0.5">${m.from} • ${m.time}</span>
+              </div>
+            `;
+          }).join('')
+        : `<div class="text-center text-xs text-slate-500 py-12">Belum ada obrolan dengan ${target}. Mulai sapa sekarang!</div>`;
+    }
+
+    function sendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      const target = document.getElementById('chatTargetSelect').value;
+      if (!text || !target) return;
+      state.messages.push({ from: state.currentUser.handle, to: target, text, time: "Baru saja" });
+      input.value = '';
+      saveState();
+      renderChat();
+    }
+
+    // NOTIFICATIONS
+    function renderNotifs() {
+      const unread = state.notifications.filter(n => n.unread).length;
+      const badge = document.getElementById('notifBadge');
+      badge.innerText = unread;
+      badge.classList.toggle('hidden', unread === 0);
+
+      document.getElementById('notifList').innerHTML = state.notifications.map(n => `
+        <div class="p-3.5 rounded-2xl border ${n.unread ? 'bg-indigo-950/30 border-indigo-500/30' : 'bg-slate-900 border-slate-800'} flex justify-between items-center">
+          <span class="text-xs text-slate-200">${n.text}</span>
+          <span class="text-[10px] text-slate-400">${n.time}</span>
+        </div>
+      `).join('');
+    }
+
+    function clearNotifs() {
+      state.notifications.forEach(n => n.unread = false);
+      saveState();
+      renderNotifs();
+    }
+
+    // PROFILE & FOLLOW SYSTEM
+    function renderProfile() {
+      const u = state.currentUser;
+      if (!u) return;
+      document.getElementById('headerUserBtn').innerText = u.name[0].toUpperCase();
+      document.getElementById('profileAvatar').innerText = u.name[0].toUpperCase();
+      document.getElementById('profileName').innerText = u.name;
+      document.getElementById('profileHandle').innerText = u.handle;
+      document.getElementById('profileBio').innerText = u.bio;
+
+      const myPosts = state.posts.filter(p => p.handle === u.handle).length;
+      document.getElementById('statPosts').innerText = myPosts;
+      document.getElementById('statFollowers').innerText = u.followers;
+      document.getElementById('statFollowing').innerText = (u.following || []).length;
+
+      document.getElementById('usersDirectory').innerHTML = state.users.filter(x => x.handle !== u.handle).map(other => {
+        const isFollowing = (u.following || []).includes(other.handle);
+        return `
+          <div class="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <div>
+              <div class="font-bold text-xs text-white">${other.name} <span class="text-slate-400 font-normal">${other.handle}</span></div>
+              <div class="text-[11px] text-slate-400">${other.bio} • ${other.followers} pengikut</div>
+            </div>
+            <button onclick="toggleFollow('${other.handle}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${isFollowing ? 'bg-slate-800 text-slate-300' : 'bg-indigo-600 text-white'}">
+              ${isFollowing ? 'Mengikuti ✓' : '+ Ikuti'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleFollow(targetHandle) {
+      const u = state.currentUser;
+      u.following = u.following || [];
+      const target = state.users.find(x => x.handle === targetHandle);
+      if (u.following.includes(targetHandle)) {
+        u.following = u.following.filter(h => h !== targetHandle);
+        if (target) target.followers--;
+      } else {
+        u.following.push(targetHandle);
+        if (target) target.followers++;
+      }
+      saveState();
+      renderProfile();
+    }
+
+    function renderAll() {
+      if (!state.currentUser) {
+        document.getElementById('authScreen').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('headerUserBtn').innerText = state.currentUser.name[0].toUpperCase();
+      document.getElementById('activeRecipeLabel').innerText = state.activeRecipe;
+      renderSliders();
+      renderStories();
+      renderFeedAndShorts();
+      renderNotifs();
+      renderProfile();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
