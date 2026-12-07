@@ -283,6 +283,7 @@
   </div>
 
   <script>
+const API_URL = 'https://vibesaja-backend-production.up.railway.app';
     const DEFAULT_STATE = {
       currentUser: { id: 1, name: "Raka Pratama", handle: "@rakapratama", email: "raka@pulsemix.id", password: "123", bio: "Product Designer & Indie Maker", followers: 1200, following: ["@dinawijaya", "@buditech"], color: "bg-indigo-600" },
       users: [
@@ -312,7 +313,7 @@
           followers: 45000,
           category: "hiburan",
           content: "Setup meja kerja minimalis 15 detik biar makin semangat bikin konten! ✨ #desksetup #video",
-          videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-man-working-on-a-computer-43527-large.mp4",
+          videoUrl: "https://commondatastorage.googleapis.com/sample-video.mp4",
           dramaScore: 0,
           isShort: true,
           likes: 840,
@@ -328,7 +329,7 @@
           followers: 3400,
           category: "tech",
           content: "Coding session malam ini: membangun feed video pendek yang bisa diatur langsung oleh pengguna! 💻 #coding #tech",
-          videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-software-developer-working-on-code-screen-close-up-1728-large.mp4",
+          videoUrl: "https://commondatastorage.googleapis.com/sample/sample-video.mp4",
           dramaScore: 0,
           isShort: true,
           likes: 520,
@@ -402,8 +403,18 @@
 
     let state = JSON.parse(localStorage.getItem('pulsemix_v2_state')) || DEFAULT_STATE;
     function saveState() {
-      localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
-    }
+  localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
+
+  fetch(`${API_URL}/api/state`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state })
+  }).catch(() => {
+    // Abaikan error jaringan agar penyimpanan lokal tetap berjalan lancar
+  });
+}
+
+  
 
     // AUTH FUNCTIONS
     function switchAuthMode(mode) {
@@ -413,20 +424,44 @@
       document.getElementById('authTab-register').className = mode === 'register' ? 'flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
     }
 
-    function handleLogin(e) {
-      e.preventDefault();
-      const idVal = document.getElementById('loginIdentifier').value.trim().toLowerCase();
-      const pwVal = document.getElementById('loginPassword').value;
-      const found = state.users.find(u => (u.email.toLowerCase() === idVal || u.handle.toLowerCase() === idVal) && u.password === pwVal);
-      if (!found) {
-        alert('Email/username atau password tidak cocok!');
-        return;
-      }
-      state.currentUser = found;
-      saveState();
-      document.getElementById('authScreen').classList.add('hidden');
-      renderAll();
+    async function handleLogin(e) {
+  e.preventDefault();
+  const idVal = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+  const pwVal = document.getElementById('loginPassword').value;
+
+  let loggedInUser = null;
+
+  try {
+    const res = await fetch(`${API_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: idVal, email: idVal, password: pwVal })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      loggedInUser = data.user || data;
     }
+  } catch (err) {
+    // Fallback ke data lokal jika jaringan / endpoint belum aktif
+  }
+
+  if (!loggedInUser) {
+    loggedInUser = state.users.find(
+      u => (u.email.toLowerCase() === idVal || u.handle.toLowerCase() === idVal) && u.password === pwVal
+    );
+  }
+
+  if (!loggedInUser) {
+    alert('Email/username atau password tidak cocok!');
+    return;
+  }
+
+  state.currentUser = loggedInUser;
+  saveState();
+  document.getElementById('authScreen').classList.add('hidden');
+  renderAll();
+}
+    
 
     function quickLogin(email) {
       const found = state.users.find(u => u.email === email);
@@ -438,35 +473,50 @@
       }
     }
 
-    function handleRegister(e) {
-      e.preventDefault();
-      const name = document.getElementById('regName').value.trim();
-      let handle = document.getElementById('regHandle').value.trim();
-      if (!handle.startsWith('@')) handle = '@' + handle;
-      const email = document.getElementById('regEmail').value.trim();
-      const password = document.getElementById('regPassword').value;
+    async function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  let handle = document.getElementById('regHandle').value.trim();
+  if (!handle.startsWith('@')) handle = '@' + handle;
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
 
-      if (state.users.some(u => u.email === email || u.handle === handle)) {
-        alert('Email atau username sudah dipakai!');
-        return;
-      }
-      const newUser = {
-        id: Date.now(),
-        name,
-        handle,
-        email,
-        password,
-        bio: "Anggota baru PulseMix ✨",
-        followers: 1,
-        following: ["@rakapratama"],
-        color: "bg-indigo-600"
-      };
-      state.users.push(newUser);
-      state.currentUser = newUser;
-      saveState();
-      document.getElementById('authScreen').classList.add('hidden');
-      renderAll();
+  if (state.users.some(u => u.email.toLowerCase() === email.toLowerCase() || u.handle.toLowerCase() === handle.toLowerCase())) {
+    alert('Email atau username sudah dipakai!');
+    return;
+  }
+
+  let createdUser = {
+    id: Date.now(),
+    name,
+    handle,
+    email,
+    password,
+    bio: "Anggota baru PulseMix ✨",
+    following: []
+  };
+
+  try {
+    const res = await fetch(`${API_URL}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, handle, email, password })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      createdUser = data.user || { ...createdUser, ...(typeof data === 'object' ? data : {}) };
     }
+  } catch (err) {
+    // Fallback ke pendaftaran lokal jika jaringan / endpoint belum aktif
+  }
+
+  state.users.push(createdUser);
+  state.currentUser = createdUser;
+  saveState();
+  document.getElementById('authScreen').classList.add('hidden');
+  renderAll();
+}
+    
 
     function logoutUser() {
       state.currentUser = null;
@@ -659,8 +709,8 @@
 
           <p class="text-sm text-slate-200 leading-relaxed">${p.content}</p>
 
-          ${p.imageUrl ? `<img src="${p.imageUrl}" class="w-full max-h-80 object-cover rounded-xl border border-slate-800" />` : ''}
-          ${p.videoUrl ? `<video src="${p.videoUrl}" controls loop muted playsinline class="w-full max-h-96 rounded-xl bg-black border border-slate-800"></video>` : ''}
+          ${p.imageUrl && !p.imageUrl.startsWith('blob:') ? `<img src="${p.imageUrl}" class="w-full max-h-80 object-cover rounded-xl border border-slate-800" onerror="this.style.display='none'" />` : ''}
+${p.videoUrl ? `<video src="${(p.videoUrl && !p.videoUrl.startsWith('blob:')) ? p.videoUrl : './sample-video.mp4'}" controls loop muted playsinline preload="metadata" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='./sample-video.mp4';this.load();}" class="w-full max-h-96 rounded-xl bg-black border border-slate-800"></video>` : ''}
 
           <!-- Reactions & Actions -->
           <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs text-slate-400">
@@ -694,7 +744,7 @@
       return `
         <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
           <div class="relative bg-black flex items-center justify-center">
-            <video src="${p.videoUrl}" controls autoplay loop muted playsinline class="w-full h-[520px] object-cover"></video>
+            <video src="${(p.videoUrl && !p.videoUrl.startsWith('blob:')) ? p.videoUrl : './sample-video.mp4'}" controls autoplay loop muted playsinline preload="metadata" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='./sample-video.mp4';this.load();}" class="w-full h-[520px] object-cover bg-black"></video>
             <div class="absolute top-3 left-3 bg-black/60 backdrop-blur px-3 py-1 rounded-full text-[11px] text-indigo-300 border border-white/10">
               🎛️ ${p.category.toUpperCase()} (${state.weights[p.category]}%)
             </div>
@@ -794,9 +844,13 @@
       }
       const isDrama = /viral|debat|politik|hujat/i.test(content);
       const isShort = state.createType === 'short';
-      const defaultSampleVideo = "https://assets.mixkit.co/videos/preview/mixkit-tree-with-yellow-flowers-1173-large.mp4";
-      const videoUrl = isShort ? (state.tempMediaUrl || document.getElementById('postVideoUrl').value.trim() || defaultSampleVideo) : "";
-      const imageUrl = !isShort ? (state.tempMediaUrl || document.getElementById('postImageUrl').value.trim()) : "";
+      const defaultSampleVideo = "https://commondatastorage.googleapis.com/sample/sample-video.mp4";
+      const rawVideoUrl = state.tempMediaUrl || document.getElementById('postVideoUrl').value.trim();
+const safeVideoUrl = rawVideoUrl && !rawVideoUrl.startsWith('blob:') ? rawVideoUrl : defaultSampleVideo;
+const videoUrl = isShort ? safeVideoUrl : "";
+
+const rawImageUrl = state.tempMediaUrl || document.getElementById('postImageUrl').value.trim();
+const imageUrl = !isShort && rawImageUrl && !rawImageUrl.startsWith('blob:') ? rawImageUrl : "";
 
       state.posts.unshift({
         id: Date.now(),
@@ -945,7 +999,18 @@
       renderProfile();
     }
 
-    renderAll();
+    renderAll();fetch(`${API_URL}/api/state`)
+  .then((res) => (res.ok ? res.json() : null))
+  .then((data) => {
+    if (data && data.state) {
+      state = { ...DEFAULT_STATE, ...data.state };
+      localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
+      renderAll();
+    }
+  })
+  .catch((err) => {
+    console.warn('Gagal mengambil state dari server:', err);
+  });
   </script>
 </body>
 </html>
