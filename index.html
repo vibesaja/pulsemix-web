@@ -990,19 +990,7 @@ const imageUrl = !isShort && rawImageUrl && !rawImageUrl.startsWith('blob:') ? r
       renderNotifs();
       renderProfile();
     }
-
     renderAll();
-  .then((res) => (res.ok ? res.json() : null))
-  .then((data) => {
-    if (data && data.state) {
-      state = { ...DEFAULT_STATE, ...data.state };
-      localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
-      renderAll();
-    }
-  })
-  .catch((err) => {
-    console.warn('Gagal mengambil state dari server:', err);
-  });
   </script>
 </body>
 </html>
