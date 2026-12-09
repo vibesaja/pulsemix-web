@@ -991,7 +991,7 @@ const imageUrl = !isShort && rawImageUrl && !rawImageUrl.startsWith('blob:') ? r
       renderProfile();
     }
 
-    renderAll();fetch
+    renderAll();fetch(${API_URL}/api/state)
   .then((res) => (res.ok ? res.json() : null))
   .then((data) => {
     if (data && data.state) {
