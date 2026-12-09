@@ -279,3 +279,649 @@
     const TOKEN_KEY = 'pulsemix_jwt_token';
 
     const DEFAULT_STATE = {
+      currentUser: null,
+      users: [],
+      activeRecipe: 'Pagi Produktif',
+      weights: { edukasi: 45, tech: 35, komunitas: 10, hiburan: 10 },
+      noDrama: true,
+      shortOnly: false,
+      smallCreatorsOnly: false,
+      createType: 'post',
+      tempMediaUrl: '',
+      stories: [
+        { id: 1, author: "Komunitas PulseMix", handle: "@pulsemix", text: "Selamat datang di PulseMix v2! Atur feed sesuai mood kamu 🚀", bg: "from-indigo-600 to-purple-700", time: "Baru saja" }
+      ],
+      posts: [
+        {
+          id: 101,
+          type: "short",
+          author: "Kreator Video",
+          handle: "@kreatorvideo",
+          followers: 1200,
+          category: "hiburan",
+          content: "Cuplikan video pendek pertama di PulseMix! ✨ #video #shorts",
+          videoUrl: "sample-video.mp4",
+          dramaScore: 0,
+          isShort: true,
+          likes: 24,
+          likedBy: [],
+          comments: [],
+          createdAt: "Baru saja"
+        },
+        {
+          id: 102,
+          type: "post",
+          author: "Komunitas PulseMix",
+          handle: "@pulsemix",
+          followers: 500,
+          category: "edukasi",
+          content: "Gunakan Mixer Feed di bagian atas untuk mengatur bobot kategori Edukasi, Tech & AI, Komunitas, dan Hiburan secara langsung.",
+          imageUrl: "",
+          dramaScore: 0,
+          isShort: true,
+          likes: 18,
+          likedBy: [],
+          comments: [],
+          createdAt: "Baru saja"
+        }
+      ],
+      recipes: [
+        { name: "Pagi Produktif", weights: { edukasi: 45, tech: 35, komunitas: 10, hiburan: 10 }, noDrama: true, shortOnly: false, smallCreatorsOnly: false },
+        { name: "Santai Malam", weights: { edukasi: 10, tech: 10, komunitas: 20, hiburan: 60 }, noDrama: true, shortOnly: true, smallCreatorsOnly: false },
+        { name: "Indie Builder", weights: { edukasi: 30, tech: 55, komunitas: 15, hiburan: 0 }, noDrama: true, shortOnly: false, smallCreatorsOnly: true }
+      ],
+      messages: [],
+      notifications: [
+        { id: 1, text: "Selamat datang! Silakan masuk atau daftar akun untuk mulai berinteraksi.", time: "Baru saja", unread: true }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem('pulsemix_v2_state')) || structuredClone(DEFAULT_STATE);
+
+    function getAuthToken() {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function setAuthToken(token) {
+      if (token) {
+        localStorage.setItem(TOKEN_KEY, token);
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+      }
+    }
+
+    function getAuthHeaders(includeJson = true) {
+      const headers = {};
+      if (includeJson) headers['Content-Type'] = 'application/json';
+      const token = getAuthToken();
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      return headers;
+    }
+
+    function saveState() {
+      localStorage.setItem('pulsemix_v2_state', JSON.stringify(state));
+    }
+
+    // AUTH FUNCTIONS
+    function switchAuthMode(mode) {
+      document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
+      document.getElementById('authTab-login').className = mode === 'login'
+        ? 'flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
+        : 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
+      document.getElementById('authTab-register').className = mode === 'register'
+        ? 'flex-1 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
+        : 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-400';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+      const pwVal = document.getElementById('loginPassword').value;
+
+      if (pwVal.length < 6) {
+        alert('Kata sandi minimal 6 karakter.');
+        return;
+      }
+
+      let loggedInUser = null;
+
+      try {
+        const res = await fetch(`${API_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: idVal, email: idVal, password: pwVal })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.message || 'Login gagal. Periksa email/username dan kata sandi.');
+          return;
+        }
+        const data = await res.json();
+        if (data.token) setAuthToken(data.token);
+        loggedInUser = data.user || data;
+      } catch (err) {
+        alert('Tidak dapat terhubung ke server autentikasi.');
+        return;
+      }
+
+      if (!loggedInUser) {
+        alert('Data pengguna tidak ditemukan dari server.');
+        return;
+      }
+
+      state.currentUser = {
+        followers: 0,
+        following: [],
+        bio: "Anggota PulseMix",
+        ...loggedInUser
+      };
+      if (!state.users.some(u => u.handle === state.currentUser.handle || u.email === state.currentUser.email)) {
+        state.users.push(state.currentUser);
+      }
+      saveState();
+      renderAll();
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+
+      const name = document.getElementById('regName').value.trim();
+      const rawHandle = document.getElementById('regHandle').value.trim();
+      const handle = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+
+      if (password.length < 6) {
+        alert('Kata sandi minimal 6 karakter.');
+        return;
+      }
+
+      let createdUser = null;
+
+      try {
+        const res = await fetch(`${API_URL}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, handle, email, password })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.message || 'Pendaftaran gagal.');
+          return;
+        }
+        const data = await res.json();
+        if (data.token) setAuthToken(data.token);
+        createdUser = data.user || (typeof data === 'object' ? data : null);
+      } catch (err) {
+        alert('Tidak dapat terhubung ke server pendaftaran.');
+        return;
+      }
+
+      state.currentUser = {
+        id: Date.now(),
+        name,
+        handle,
+        email,
+        bio: "Anggota baru PulseMix ✨",
+        followers: 0,
+        following: [],
+        ...(createdUser || {})
+      };
+      if (!state.users.some(u => u.handle === state.currentUser.handle || u.email === state.currentUser.email)) {
+        state.users.push(state.currentUser);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function logoutUser() {
+      state.currentUser = null;
+      setAuthToken('');
+      saveState();
+      renderAll();
+    }
+
+    // NAVIGATION & MIXER
+    function switchTab(tab, subType) {
+      ['feed', 'shorts', 'create', 'chat', 'notif', 'profile'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = t === tab
+          ? 'py-2 text-[11px] font-semibold rounded-lg bg-indigo-600 text-white'
+          : 'py-2 text-[11px] font-semibold rounded-lg bg-slate-900 text-slate-400 hover:text-white';
+      });
+      if (tab === 'create' && subType) setCreateType(subType);
+      if (tab === 'chat') renderChat();
+      if (tab === 'profile') renderProfile();
+    }
+
+    function toggleMixer() {
+      document.getElementById('mixerPanel').classList.toggle('hidden');
+    }
+
+    function renderSliders() {
+      document.getElementById('slidersContainer').innerHTML = Object.entries(state.weights).map(([cat, val]) => `
+        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <div class="flex justify-between text-xs mb-1">
+            <span class="capitalize font-medium">${cat}</span>
+            <span class="font-bold text-indigo-400">${val}%</span>
+          </div>
+          <input type="range" min="0" max="100" value="${val}" oninput="updateWeight('${cat}', this.value)" class="w-full accent-indigo-500" />
+        </div>
+      `).join('');
+
+      document.getElementById('quickRecipesBar').innerHTML = state.recipes.map((r, idx) => `
+        <button type="button" onclick="applyRecipe(${idx})" class="shrink-0 px-3 py-1 rounded-full text-[11px] border ${state.activeRecipe === r.name ? 'bg-indigo-600 border-indigo-500 text-white font-semibold' : 'bg-slate-950 border-slate-800 text-slate-300'}">
+          🎛️ ${r.name}
+        </button>
+      `).join('');
+    }
+
+    function updateWeight(cat, val) {
+      state.weights[cat] = Number(val);
+      state.activeRecipe = 'Racikan Kustom';
+      document.getElementById('activeRecipeLabel').innerText = state.activeRecipe;
+      saveState();
+      renderSliders();
+      renderFeedAndShorts();
+    }
+
+    function toggleFlag(flag) {
+      state[flag] = !state[flag];
+      const map = {
+        noDrama: ['🛡️ Bebas Drama', 'emerald'],
+        shortOnly: ['⚡ Konten Singkat', 'amber'],
+        smallCreatorsOnly: ['🌱 Kreator Kecil', 'sky']
+      };
+      const [label, color] = map[flag];
+      const btn = document.getElementById('btn-' + flag);
+      btn.innerText = `${label}: ${state[flag] ? 'ON' : 'OFF'}`;
+      btn.className = state[flag]
+        ? `px-3 py-1 rounded-full text-xs font-medium border bg-${color}-950/60 border-${color}-500/50 text-${color}-300`
+        : 'px-3 py-1 rounded-full text-xs font-medium border bg-slate-950 border-slate-800 text-slate-400';
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    function applyRecipe(idx) {
+      const r = state.recipes[idx];
+      state.weights = { ...r.weights };
+      state.noDrama = r.noDrama;
+      state.shortOnly = r.shortOnly;
+      state.smallCreatorsOnly = r.smallCreatorsOnly;
+      state.activeRecipe = r.name;
+      document.getElementById('activeRecipeLabel').innerText = r.name;
+      saveState();
+      renderSliders();
+      renderFeedAndShorts();
+    }
+
+    function saveCurrentRecipe() {
+      const name = document.getElementById('saveRecipeName').value.trim();
+      if (!name) return;
+      state.recipes.unshift({
+        name,
+        weights: { ...state.weights },
+        noDrama: state.noDrama,
+        shortOnly: state.shortOnly,
+        smallCreatorsOnly: state.smallCreatorsOnly
+      });
+      state.activeRecipe = name;
+      document.getElementById('activeRecipeLabel').innerText = name;
+      document.getElementById('saveRecipeName').value = '';
+      saveState();
+      renderSliders();
+    }
+
+    // STORIES
+    function renderStories() {
+      document.getElementById('storiesStrip').innerHTML = (state.stories || []).map((s, idx) => `
+        <button type="button" onclick="openStoryModal(${idx})" class="shrink-0 w-24 h-32 rounded-2xl bg-gradient-to-br ${s.bg} p-2.5 flex flex-col justify-between text-left shadow hover:scale-[1.02] transition">
+          <span class="text-[10px] font-bold bg-black/30 px-2 py-0.5 rounded-full text-white truncate">${(s.author || 'User').split(' ')[0]}</span>
+          <span class="text-[11px] font-medium text-white line-clamp-3 leading-tight">${s.text}</span>
+        </button>
+      `).join('');
+    }
+
+    function openStoryModal(idx) {
+      const s = state.stories[idx];
+      if (!s) return;
+      document.getElementById('storyModalAuthor').innerText = `${s.author} (${s.handle})`;
+      document.getElementById('storyModalTime').innerText = s.time;
+      document.getElementById('storyModalText').innerText = s.text;
+      document.getElementById('storyModalCard').className = `w-full max-w-sm h-96 rounded-3xl bg-gradient-to-br ${s.bg} p-6 flex flex-col justify-between shadow-2xl`;
+      document.getElementById('storyModal').classList.remove('hidden');
+    }
+
+    function closeStoryModal() {
+      document.getElementById('storyModal').classList.add('hidden');
+    }
+
+    function openStoryCreator() {
+      if (!state.currentUser) return;
+      const text = prompt('Tulis teks singkat untuk Story 24 jam kamu:');
+      if (!text || !text.trim()) return;
+      state.stories.unshift({
+        id: Date.now(),
+        author: state.currentUser.name,
+        handle: state.currentUser.handle,
+        text: text.trim(),
+        bg: "from-indigo-600 to-purple-700",
+        time: "Baru saja"
+      });
+      saveState();
+      renderStories();
+    }
+
+    // FEED & SHORTS
+    function getFilteredPosts() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      return (state.posts || [])
+        .filter(p => {
+          if (state.noDrama && (p.dramaScore || 0) >= 50) return false;
+          if (state.shortOnly && !p.isShort) return false;
+          if (state.smallCreatorsOnly && (p.followers || 0) >= 10000) return false;
+          if (q) {
+            const matchText = (p.content || '').toLowerCase().includes(q)
+              || (p.author || '').toLowerCase().includes(q)
+              || (p.handle || '').toLowerCase().includes(q)
+              || (p.category || '').toLowerCase().includes(q);
+            if (!matchText) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (state.weights[b.category] || 0) - (state.weights[a.category] || 0));
+    }
+
+    function renderPostCard(p) {
+      const userHandle = state.currentUser?.handle || '';
+      const liked = (p.likedBy || []).includes(userHandle);
+      const commentsHtml = (p.comments || []).map(c => `
+        <div class="text-xs bg-slate-950/80 rounded-lg px-2.5 py-1.5">
+          <span class="font-semibold text-indigo-300">${c.author}:</span>
+          <span class="text-slate-300 ml-1">${c.text}</span>
+        </div>
+      `).join('');
+
+      const mediaHtml = p.type === 'short'
+        ? `<video src="${p.videoUrl || 'sample-video.mp4'}" controls playsinline class="w-full max-h-96 rounded-xl bg-black mt-3"></video>`
+        : (p.imageUrl ? `<img src="${p.imageUrl}" alt="Media post" class="w-full max-h-96 object-cover rounded-xl mt-3" />` : '');
+
+      return `
+        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-bold text-sm text-white">${p.author}</div>
+              <div class="text-[11px] text-slate-400">${p.handle} • ${p.createdAt || 'Baru saja'}</div>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-500/30 capitalize">${p.category || 'umum'}</span>
+          </div>
+          <p class="text-sm text-slate-200 whitespace-pre-line leading-relaxed">${p.content}</p>
+          ${mediaHtml}
+          <div class="flex items-center gap-4 pt-2 border-t border-slate-800/80 text-xs">
+            <button type="button" onclick="toggleLike(${p.id})" class="${liked ? 'text-rose-400 font-semibold' : 'text-slate-400 hover:text-white'}">
+              ${liked ? '❤️' : '🤍'} ${p.likes || 0}
+            </button>
+            <span class="text-slate-400">💬 ${(p.comments || []).length}</span>
+          </div>
+          <div class="space-y-1.5 pt-1">${commentsHtml}</div>
+          <form onsubmit="addComment(event, ${p.id})" class="flex gap-2 pt-1">
+            <input type="text" required placeholder="Tulis komentar..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs" />
+            <button type="submit" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium">Kirim</button>
+          </form>
+        </article>
+      `;
+    }
+
+    function renderFeedAndShorts() {
+      const filtered = getFilteredPosts();
+      const feedBox = document.getElementById('feedPostsContainer');
+      const shortsBox = document.getElementById('shortsContainer');
+
+      feedBox.innerHTML = filtered.length
+        ? filtered.map(renderPostCard).join('')
+        : '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada konten yang cocok dengan filter Mixer atau pencarian kamu.</div>';
+
+      const shorts = filtered.filter(p => p.type === 'short');
+      shortsBox.innerHTML = shorts.length
+        ? shorts.map(renderPostCard).join('')
+        : '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada video pendek yang cocok dengan filter kamu.</div>';
+    }
+
+    function toggleLike(postId) {
+      if (!state.currentUser) return;
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      post.likedBy = post.likedBy || [];
+      const idx = post.likedBy.indexOf(state.currentUser.handle);
+      if (idx >= 0) {
+        post.likedBy.splice(idx, 1);
+        post.likes = Math.max(0, (post.likes || 1) - 1);
+      } else {
+        post.likedBy.push(state.currentUser.handle);
+        post.likes = (post.likes || 0) + 1;
+      }
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    function addComment(event, postId) {
+      event.preventDefault();
+      if (!state.currentUser) return;
+      const input = event.target.querySelector('input');
+      const text = input.value.trim();
+      if (!text) return;
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      post.comments = post.comments || [];
+      post.comments.push({ author: state.currentUser.name, text });
+      input.value = '';
+      saveState();
+      renderFeedAndShorts();
+    }
+
+    // CREATE CONTENT
+    function setCreateType(type) {
+      state.createType = type;
+      document.getElementById('ctype-post').className = type === 'post'
+        ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400';
+      document.getElementById('ctype-short').className = type === 'short'
+        ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-400';
+      document.getElementById('imageInputGroup').classList.toggle('hidden', type !== 'post');
+      document.getElementById('videoInputGroup').classList.toggle('hidden', type !== 'short');
+    }
+
+    function handleLocalMedia(event, kind) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      state.tempMediaUrl = url;
+      if (kind === 'image') {
+        document.getElementById('postImageUrl').value = url;
+      } else {
+        document.getElementById('postVideoUrl').value = url;
+      }
+    }
+
+    function publishContent() {
+      if (!state.currentUser) return;
+      const content = document.getElementById('postContent').value.trim();
+      if (!content) {
+        alert('Caption / isi tulisan tidak boleh kosong.');
+        return;
+      }
+
+      const category = document.getElementById('postCategory').value;
+      const type = state.createType;
+      const imageUrl = document.getElementById('postImageUrl').value.trim();
+      const videoUrl = document.getElementById('postVideoUrl').value.trim() || 'sample-video.mp4';
+
+      state.posts.unshift({
+        id: Date.now(),
+        type,
+        author: state.currentUser.name,
+        handle: state.currentUser.handle,
+        followers: state.currentUser.followers || 0,
+        category,
+        content,
+        imageUrl: type === 'post' ? imageUrl : '',
+        videoUrl: type === 'short' ? videoUrl : '',
+        dramaScore: 0,
+        isShort: true,
+        likes: 0,
+        likedBy: [],
+        comments: [],
+        createdAt: "Baru saja"
+      });
+
+      document.getElementById('postContent').value = '';
+      document.getElementById('postImageUrl').value = '';
+      document.getElementById('postVideoUrl').value = '';
+      state.tempMediaUrl = '';
+      saveState();
+      renderFeedAndShorts();
+      switchTab(type === 'short' ? 'shorts' : 'feed');
+    }
+
+    // CHAT
+    function renderChat() {
+      const select = document.getElementById('chatTargetSelect');
+      const others = (state.users || []).filter(u => u.handle !== state.currentUser?.handle);
+      select.innerHTML = others.length
+        ? others.map(u => `<option value="${u.handle}">${u.name} (${u.handle})</option>`).join('')
+        : '<option value="@pulsemix">Komunitas PulseMix (@pulsemix)</option>';
+
+      const target = select.value;
+      const me = state.currentUser?.handle || '';
+      const thread = (state.messages || []).filter(m =>
+        (m.from === me && m.to === target) || (m.from === target && m.to === me)
+      );
+
+      document.getElementById('chatMessagesBox').innerHTML = thread.length
+        ? thread.map(m => {
+            const mine = m.from === me;
+            return `
+              <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-xs rounded-2xl px-3.5 py-2 text-xs ${mine ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-200'}">
+                  <div>${m.text}</div>
+                  <div class="text-[10px] opacity-70 mt-1 text-right">${m.time}</div>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="text-center text-xs text-slate-500 mt-10">Belum ada pesan dengan pengguna ini.</div>';
+    }
+
+    function sendMessage(event) {
+      event.preventDefault();
+      if (!state.currentUser) return;
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      const to = document.getElementById('chatTargetSelect').value;
+      if (!text || !to) return;
+
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.messages.push({ from: state.currentUser.handle, to, text, time });
+      input.value = '';
+      saveState();
+      renderChat();
+    }
+
+    // NOTIFICATIONS
+    function renderNotifs() {
+      const unread = (state.notifications || []).filter(n => n.unread).length;
+      document.getElementById('notifBadge').innerText = unread;
+      document.getElementById('notifBadge').classList.toggle('hidden', unread === 0);
+
+      document.getElementById('notifList').innerHTML = (state.notifications || []).length
+        ? state.notifications.map(n => `
+            <div class="bg-slate-900 border ${n.unread ? 'border-indigo-500/40' : 'border-slate-800'} rounded-2xl p-3.5 flex items-center justify-between">
+              <div class="text-xs text-slate-200">${n.text}</div>
+              <span class="text-[10px] text-slate-400 shrink-0 ml-2">${n.time}</span>
+            </div>
+          `).join('')
+        : '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 text-center">Belum ada notifikasi.</div>';
+    }
+
+    function clearNotifs() {
+      state.notifications.forEach(n => { n.unread = false; });
+      saveState();
+      renderNotifs();
+    }
+
+    // PROFILE & DIRECTORY
+    function renderProfile() {
+      const u = state.currentUser;
+      if (!u) return;
+      const initial = (u.name || 'U')[0].toUpperCase();
+      document.getElementById('profileAvatar').innerText = initial;
+      document.getElementById('profileName').innerText = u.name || 'Pengguna';
+      document.getElementById('profileHandle').innerText = u.handle || '@pengguna';
+      document.getElementById('profileBio').innerText = u.bio || '';
+
+      const myPostsCount = (state.posts || []).filter(p => p.handle === u.handle).length;
+      document.getElementById('statPosts').innerText = myPostsCount;
+      document.getElementById('statFollowers').innerText = u.followers || 0;
+      document.getElementById('statFollowing').innerText = (u.following || []).length;
+
+      const others = (state.users || []).filter(x => x.handle !== u.handle);
+      document.getElementById('usersDirectory').innerHTML = others.length
+        ? others.map(x => {
+            const isFollowing = (u.following || []).includes(x.handle);
+            return `
+              <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div>
+                  <div class="text-xs font-bold text-white">${x.name}</div>
+                  <div class="text-[11px] text-slate-400">${x.handle}</div>
+                </div>
+                <button type="button" onclick="toggleFollow('${x.handle}')" class="px-3 py-1 rounded-lg text-xs font-semibold ${isFollowing ? 'bg-slate-800 text-slate-300' : 'bg-indigo-600 text-white'}">
+                  ${isFollowing ? 'Mengikuti' : '+ Ikuti'}
+                </button>
+              </div>
+            `;
+          }).join('')
+        : '<div class="text-xs text-slate-400">Belum ada kreator lain terdaftar.</div>';
+    }
+
+    function toggleFollow(targetHandle) {
+      const u = state.currentUser;
+      if (!u) return;
+      u.following = u.following || [];
+      const target = state.users.find(x => x.handle === targetHandle);
+      if (u.following.includes(targetHandle)) {
+        u.following = u.following.filter(h => h !== targetHandle);
+        if (target) target.followers = Math.max(0, (target.followers || 1) - 1);
+      } else {
+        u.following.push(targetHandle);
+        if (target) target.followers = (target.followers || 0) + 1;
+      }
+      saveState();
+      renderProfile();
+    }
+
+    // MAIN RENDER
+    function renderAll() {
+      const authScreen = document.getElementById('authScreen');
+      if (!state || !state.currentUser) {
+        if (authScreen) authScreen.classList.remove('hidden');
+        return;
+      }
+      if (authScreen) authScreen.classList.add('hidden');
+
+      document.getElementById('headerUserBtn').innerText = (state.currentUser.name || 'U')[0].toUpperCase();
+      document.getElementById('activeRecipeLabel').innerText = state.activeRecipe;
+      renderSliders();
+      renderStories();
+      renderFeedAndShorts();
+      renderNotifs();
+      renderProfile();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
